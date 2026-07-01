@@ -85,6 +85,10 @@ graph TD
 ### Agent Workflow Diagram
 ![Wellness Guide Agent Workflow Diagram](assets/architecture_diagram.png)
 
+## Demo Script
+
+A spoken presentation narration script is available in [DEMO_SCRIPT.txt](DEMO_SCRIPT.txt).
+
 ## Push to GitHub
 
 1. Create a new repo at https://github.com/new

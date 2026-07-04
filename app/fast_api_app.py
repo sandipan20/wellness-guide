@@ -15,8 +15,18 @@
 import contextlib
 import os
 from collections.abc import AsyncIterator
+from unittest.mock import MagicMock
 
 import google.auth
+
+# Mock Google credentials if we are in integration testing and credentials are not configured
+if os.getenv("INTEGRATION_TEST") == "TRUE":
+    try:
+        google.auth.default()
+    except Exception:
+        google.auth.default = lambda *args, **kwargs: (MagicMock(), "dummy-project")
+        os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "dummy-project")
+
 from a2a.server.tasks import InMemoryTaskStore
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -39,9 +49,26 @@ load_dotenv()
 setup_telemetry()
 # Must run before get_fast_api_app to set the tracer provider resource.
 setup_agent_engine_telemetry()
-_, project_id = google.auth.default()
-logging_client = google_cloud_logging.Client()
-logger = logging_client.logger(__name__)
+# Setup Google Cloud Logging with fallback to standard python logging if running locally without credentials
+try:
+    if os.getenv("INTEGRATION_TEST") == "TRUE":
+        raise ValueError("GCP Logging disabled in integration tests")
+    _, project_id = google.auth.default()
+    logging_client = google_cloud_logging.Client()
+    logger = logging_client.logger(__name__)
+except Exception as e:
+    import logging
+
+    standard_logger = logging.getLogger(__name__)
+    standard_logger.info(
+        f"Using local python logging instead of Google Cloud Logging: {e}"
+    )
+
+    class LocalLogger:
+        def log_struct(self, data: dict, severity: str = "INFO") -> None:
+            standard_logger.info(f"[{severity}] {data}")
+
+    logger = LocalLogger()
 allow_origins = (
     os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 )
